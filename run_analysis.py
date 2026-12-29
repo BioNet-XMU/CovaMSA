@@ -1,4 +1,4 @@
-"""Run CovaPA, Global Test and Welch/Fisher ORA on the included cohort inputs."""
+"""Run CovaMSA, Global Test and Welch/Fisher ORA on the included cohort inputs."""
 
 import argparse
 import csv
@@ -13,7 +13,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "code"))
-from covapa_reference import covapa
+from covamsa_reference import covamsa
 
 CONTRASTS = {
     "CRC": (("C", "H"), ("C", "P"), ("P", "H")),
@@ -67,7 +67,7 @@ def cohort_inputs(name):
         log_values = np.log(np.maximum(raw, 1e-12))
     else:
         # METH source Table 2 and the deposited T2DM matrix have positive
-        # values for the mapped features used in CovaPA and Global Test.
+        # values for the mapped features used in CovaMSA and Global Test.
         if any(np.any(raw[:, indices] <= 0) for indices in columns.values()):
             raise ValueError(f"{name} has nonpositive mapped abundances. Supply prepared inputs.")
         log_values = np.zeros_like(raw)
@@ -86,7 +86,7 @@ def compare(args, name, case, control, inputs):
     labels = labels[selected]
     if set(labels) != {case, control}:
         raise ValueError(f"Cannot find both groups for {name} {case}/{control}.")
-    cov = covapa(log_compounds[selected], labels, pathways,
+    cov = covamsa(log_compounds[selected], labels, pathways,
                  permutations=args.permutations, seed=args.seed)
     with tempfile.TemporaryDirectory(prefix=".run-", dir=ROOT) as folder:
         tmp = Path(folder)
@@ -112,8 +112,8 @@ def compare(args, name, case, control, inputs):
             raise SystemExit("Rscript is required. Use --rscript to give its full path.") from exc
         comparators = {r.pop("pathway"): r for r in csv.DictReader(result.stdout.splitlines())}
     dest = args.output / f"{name}_{case}_vs_{control}.csv"
-    columns = ["Pathway", "Pathway_name", "Measured_members", "CovaPA_distance_squared",
-               "CovaPA_p", "CovaPA_q", *next(iter(comparators.values()))]
+    columns = ["Pathway", "Pathway_name", "Measured_members", "CovaMSA_distance_squared",
+               "CovaMSA_p", "CovaMSA_q", *next(iter(comparators.values()))]
     path_names = {r["KEGG_pathway"]: r["Pathway_name"] for r in members}
     write_csv(dest, columns, (
         [pid, path_names[pid], len(pathways[pid]), distance, p, q, *comparators[pid].values()]

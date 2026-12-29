@@ -1,4 +1,4 @@
-Comparison,Pathway_ID,Members,ORA_p,ORA_q,Global_Test_p,Global_Test_q,CovaPA_distance,CovaPA_p,CovaPA_q
+Comparison,Pathway_ID,Members,ORA_p,ORA_q,Global_Test_p,Global_Test_q,CovaMSA_distance,CovaMSA_p,CovaMSA_q
 CRC C/H,map00010,8,0.8925,1.0000,0.0230,0.0322,,0.2320,0.6185
 CRC C/H,map00020,7,0.5203,1.0000,0.0010,0.0022,,0.1630,0.6185
 CRC C/H,map00030,6,1.0000,1.0000,0.0290,0.0393,,0.3090,0.6185

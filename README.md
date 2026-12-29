@@ -1,6 +1,6 @@
-# CovaPA
+# CovaMSA
 
-Covariance-aware pathway analysis (CovaPA) compares metabolite variability and covariation between groups at the pathway level. This repository contains the CovaPA reference implementation, two abundance-based comparators, and prepared inputs for the three clinical cohorts analyzed in *Metabolite Variability and Covariation Reveal Pathway-Level Changes beyond Mean Abundance*.
+CovaMSA, a covariance-aware pathway analysis method, compares metabolite variability and covariation between groups at the pathway level. This repository contains the CovaMSA reference implementation, two abundance-based comparators, and prepared inputs for the three clinical cohorts analyzed in *Metabolite Variability and Covariation Reveal Pathway-Level Changes beyond Mean Abundance*.
 
 ## Run the cohort analyses
 
@@ -12,7 +12,7 @@ python run_analysis.py --permutations 49
 python run_analysis.py --permutations 999 --output results
 ```
 
-The 49-permutation run is a quick check. Use `--cohort CRC`, `--cohort METH`, or `--cohort T2DM` to run one cohort. If Rscript is outside your PATH, pass `--rscript "/path/to/Rscript"`. Files are written by contrast as `{cohort}_{case}_vs_{reference}.csv`. Each includes pathway IDs, member counts, the CovaPA squared Bures distance, the Global Test statistic, ORA hit and background counts, and method-specific p and BH q values.
+The 49-permutation run is a quick check. Use `--cohort CRC`, `--cohort METH`, or `--cohort T2DM` to run one cohort. If Rscript is outside your PATH, pass `--rscript "/path/to/Rscript"`. Files are written by contrast as `{cohort}_{case}_vs_{reference}.csv`. Each includes pathway IDs, member counts, the CovaMSA squared Bures distance, the Global Test statistic, ORA hit and background counts, and method-specific p and BH q values.
 
 ## Cohorts
 
@@ -30,7 +30,7 @@ These matrices are derived from the cited datasets. Cite the original data and s
 
 ## Core methods
 
-- [CovaPA](code/covapa_reference.py) centers the abundance columns within each group, weights them by reciprocal pathway degree, and compares the two regularized sample covariance matrices with the squared Bures distance. The cohort runner uses natural logs, including a CRC floor of 1e-12. Duplicate T2DM records are averaged on the log scale for pathway analysis. Whole sample profiles are permuted across groups with fixed group sizes. Valid inference requires exchangeability under the permutation null.
+- [CovaMSA](code/covamsa_reference.py) centers the abundance columns within each group, weights them by reciprocal pathway degree, and compares the two regularized sample covariance matrices with the squared Bures distance. The cohort runner uses natural logs, including a CRC floor of 1e-12. Duplicate T2DM records are averaged on the log scale for pathway analysis. Whole sample profiles are permuted across groups with fixed group sizes. Valid inference requires exchangeability under the permutation null.
 - [Global Test](code/global_test.R) uses the intercept-only binomial score from [Goeman et al.](https://doi.org/10.1093/bioinformatics/btg382) and the shared-permutation implementation checked against the numerical score in Bioconductor `globaltest` 5.67.0. It uses pooled sample-SD autoscaling of the log intensities in CRC and METH and of the reported concentrations in T2DM. Duplicate T2DM records are represented by their geometric mean. The 999-permutation METH Global Test uses the archived seed and workbook order.
 - [ORA](code/ora.R) screens feature records using two-sided Welch tests with BH q < 0.05, maps the selected features to unique compounds, and evaluates enrichment with the upper hypergeometric tail, equivalent to a one-sided Fisher exact test. It screens log abundances in CRC and METH and reported concentrations in T2DM. All 146 T2DM records are screened before mapping hits to unique compounds. The CRC and T2DM backgrounds contain 94 and 141 mapped compounds in the tested pathways, respectively. For METH, screening all 229 records recovers the archived 28 mapped hits. The historical METH output uses a 91-compound effective detected background. The bundled map verifies 90 identities, and the documented total of 91 is used for the enrichment denominator. The ORA function accepts an explicit background for other applications.
 
