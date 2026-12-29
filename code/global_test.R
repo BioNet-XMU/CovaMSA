@@ -5,25 +5,25 @@
 
 # x: participant-by-metabolite matrix on the desired, pooled-autoscaled scale.
 # labels: two group labels, in the order of the rows of x.
-# pathways: a named list of one-based column indices for the measured sets.
-# Returns the statistic, Monte Carlo p, and BH q over all supplied pathways.
-global_test <- function(x, labels, pathways, permutations = 999L, seed = 20261119L) {
+# metabolite_sets: a named list of one-based column indices for the measured metabolite sets.
+# Returns the statistic, Monte Carlo p, and BH q over all supplied metabolite sets.
+global_test <- function(x, labels, metabolite_sets, permutations = 999L, seed = 20261119L) {
   x <- as.matrix(x)
   if (!is.numeric(x) || any(!is.finite(x)) || length(labels) != nrow(x) ||
       anyNA(labels) || length(unique(labels)) != 2L) {
     stop("Expected a finite numeric matrix and exactly two group labels.")
   }
-  if (!is.list(pathways) || !length(pathways) || is.null(names(pathways)) ||
-      anyNA(names(pathways)) || any(!nzchar(names(pathways))) || anyDuplicated(names(pathways))) {
-    stop("Provide a list of pathways with unique, non-empty names.")
+  if (!is.list(metabolite_sets) || !length(metabolite_sets) || is.null(names(metabolite_sets)) ||
+      anyNA(names(metabolite_sets)) || any(!nzchar(names(metabolite_sets))) || anyDuplicated(names(metabolite_sets))) {
+    stop("Provide a list of metabolite sets with unique, non-empty names.")
   }
-  valid_members <- vapply(pathways, function(indices) {
+  valid_members <- vapply(metabolite_sets, function(indices) {
     is.numeric(indices) && length(indices) > 0L && all(is.finite(indices)) &&
       all(indices >= 1L & indices <= ncol(x) & indices == floor(indices)) &&
       !anyDuplicated(indices)
   }, logical(1))
   if (!all(valid_members)) {
-    stop("Pathway members must be distinct, valid one-based column indices.")
+    stop("Metabolite-set members must be distinct, valid one-based column indices.")
   }
   if (length(permutations) != 1L || !is.numeric(permutations) || !is.finite(permutations) ||
       permutations < 1L || permutations != floor(permutations)) {
@@ -49,18 +49,18 @@ global_test <- function(x, labels, pathways, permutations = 999L, seed = 2026111
   shuffled <- replicate(permutations, centered[sample.int(length(y))])
   group_ss <- sum(centered^2)
 
-  results <- lapply(names(pathways), function(pathway) {
-    features <- x[, pathways[[pathway]], drop = FALSE]
+  results <- lapply(names(metabolite_sets), function(metabolite_set) {
+    features <- x[, metabolite_sets[[metabolite_set]], drop = FALSE]
     feature_ss <- sum(features^2)
     if (feature_ss == 0) {
-      stop(sprintf("Pathway '%s' has no nonzero data on the analysis scale.", pathway))
+      stop(sprintf("Metabolite set '%s' has no nonzero data on the analysis scale.", metabolite_set))
     }
     score <- function(scores) {
       colSums(crossprod(features, scores)^2) * 100 / (feature_ss * group_ss)
     }
     observed <- score(centered)
     exceedances <- sum(score(shuffled) >= observed * (1 - 1e-14))
-    data.frame(pathway = pathway, statistic = observed,
+    data.frame(metabolite_set = metabolite_set, statistic = observed,
                p = (1 + exceedances) / (permutations + 1))
   })
   result <- do.call(rbind, results)

@@ -37,7 +37,7 @@ def write_csv(path, headings, rows):
 def cohort_inputs(name):
     data = ROOT / "data"
     paths = [data / name_file for name_file in (
-        f"{name}.csv", "feature_map.csv", "pathway_memberships.csv"
+        f"{name}.csv", "feature_map.csv", "metabolite_set_memberships.csv"
     )]
     for path in paths:
         if not path.is_file():
@@ -60,9 +60,9 @@ def cohort_inputs(name):
             columns[compound].append(j)
     compounds = list(columns)
     lookup = {compound: j for j, compound in enumerate(compounds)}
-    pathways = defaultdict(list)
+    metabolite_sets = defaultdict(list)
     for row in members:
-        pathways[row["KEGG_pathway"]].append(lookup[row["KEGG_compound"]])
+        metabolite_sets[row["Metabolite_set_ID"]].append(lookup[row["KEGG_compound"]])
     if name == "CRC":
         log_values = np.log(np.maximum(raw, 1e-12))
     else:
@@ -77,26 +77,26 @@ def cohort_inputs(name):
     # on the reported-concentration scale used for the T2DM Global Test.
     gt = np.exp(log_compounds) if name == "T2DM" else log_compounds
     ora = raw if name == "T2DM" else log_values
-    return labels, features, mapping, compounds, pathways, members, ora, log_compounds, gt
+    return labels, features, mapping, compounds, metabolite_sets, members, ora, log_compounds, gt
 
 
 def compare(args, name, case, control, inputs):
-    labels, features, mapping, compounds, pathways, members, ora, log_compounds, gt = inputs
+    labels, features, mapping, compounds, metabolite_sets, members, ora, log_compounds, gt = inputs
     selected = np.isin(labels, [case, control])
     labels = labels[selected]
     if set(labels) != {case, control}:
         raise ValueError(f"Cannot find both groups for {name} {case}/{control}.")
-    cov = covamsa(log_compounds[selected], labels, pathways,
+    cov = covamsa(log_compounds[selected], labels, metabolite_sets,
                  permutations=args.permutations, seed=args.seed)
     with tempfile.TemporaryDirectory(prefix=".run-", dir=ROOT) as folder:
         tmp = Path(folder)
         write_csv(tmp / "gt.csv", ["Group", *compounds], zip(labels, *gt[selected].T, strict=True))
         write_csv(tmp / "features.csv", ["Group", *features], zip(labels, *ora[selected].T, strict=True))
         write_csv(tmp / "map.csv", ["Feature", "Compound"], ((f, mapping[f]) for f in features))
-        write_csv(tmp / "membership.csv", ["KEGG_pathway", "KEGG_compound"],
-                  ((r["KEGG_pathway"], r["KEGG_compound"]) for r in members))
+        write_csv(tmp / "membership.csv", ["Metabolite_set_ID", "KEGG_compound"],
+                  ((r["Metabolite_set_ID"], r["KEGG_compound"]) for r in members))
         # The METH archive reports a 91-compound background. The verified map
-        # resolves 90 IDs, including all measured pathway members and observed hits.
+        # resolves 90 IDs, including all measured metabolite-set members and observed hits.
         background = compounds if name == "METH" else sorted({r["KEGG_compound"] for r in members})
         universe_size = 91 if name == "METH" else len(background)
         (tmp / "background.txt").write_text("\n".join(background), encoding="ascii")
@@ -110,16 +110,16 @@ def compare(args, name, case, control, inputs):
                                     stdout=subprocess.PIPE, text=True, encoding="utf-8")
         except FileNotFoundError as exc:
             raise SystemExit("Rscript is required. Use --rscript to give its full path.") from exc
-        comparators = {r.pop("pathway"): r for r in csv.DictReader(result.stdout.splitlines())}
+        comparators = {r.pop("metabolite_set"): r for r in csv.DictReader(result.stdout.splitlines())}
     dest = args.output / f"{name}_{case}_vs_{control}.csv"
-    columns = ["Pathway", "Pathway_name", "Measured_members", "CovaMSA_distance_squared",
+    columns = ["Metabolite_set", "Metabolite_set_name", "Measured_members", "CovaMSA_distance_squared",
                "CovaMSA_p", "CovaMSA_q", *next(iter(comparators.values()))]
-    path_names = {r["KEGG_pathway"]: r["Pathway_name"] for r in members}
+    set_names = {r["Metabolite_set_ID"]: r["Metabolite_set_name"] for r in members}
     write_csv(dest, columns, (
-        [pid, path_names[pid], len(pathways[pid]), distance, p, q, *comparators[pid].values()]
+        [pid, set_names[pid], len(metabolite_sets[pid]), distance, p, q, *comparators[pid].values()]
         for pid, distance, p, q in cov
     ))
-    print(f"{name} {case}/{control}: {len(labels)} samples, {len(pathways)} pathways -> {dest}")
+    print(f"{name} {case}/{control}: {len(labels)} samples, {len(metabolite_sets)} metabolite sets -> {dest}")
 
 
 def main():
