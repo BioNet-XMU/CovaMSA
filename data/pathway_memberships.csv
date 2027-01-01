@@ -1,4 +1,4 @@
-Cohort,Metabolite_set_ID,Metabolite_set_name,KEGG_compound,Applied_weight,Tested_family_size
+Cohort,KEGG_pathway,Pathway_name,KEGG_compound,Applied_weight,Tested_family_size
 CRC,map00010,Glycolysis / Gluconeogenesis,C00022,0.045454545454545456,42
 CRC,map00010,Glycolysis / Gluconeogenesis,C00074,0.2,42
 CRC,map00010,Glycolysis / Gluconeogenesis,C00036,0.14285714285714285,42
