@@ -1,6 +1,6 @@
 # CovaMSA
 
-*CovaMSA: A covariance-based approach to testing metabolite sets and prioritizing their members*
+*CovaMSA: Complementing abundance-based metabolite set analysis with phenotype-associated covariance patterns*
 
 Covariance-aware metabolite set analysis (CovaMSA) tests whether metabolite variability and covariation differ between two groups within a predefined set. It prioritizes members by the relative decrease in squared Bures distance when each metabolite is omitted. This repository provides the [CovaMSA reference implementation](code/covamsa_reference.py), Global Test, ORA and prepared inputs for three clinical cohorts.
 
