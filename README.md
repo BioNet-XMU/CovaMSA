@@ -2,7 +2,7 @@
 
 *CovaMSA: Complementing abundance-based metabolite set analysis with phenotype-associated covariance patterns*
 
-Covariance-aware metabolite set analysis (CovaMSA) tests whether metabolite variability and covariation differ between two groups within a predefined set. It prioritizes members by the relative decrease in squared Bures distance when each metabolite is omitted. This repository provides the [CovaMSA reference implementation](code/covamsa_reference.py), Global Test, ORA and prepared inputs for three clinical cohorts.
+Covariance-aware metabolite set analysis (CovaMSA) tests whether metabolite variability and covariation differ between two groups within a predefined set. It prioritizes members by the relative decrease in squared Bures distance when each metabolite is omitted. This repository provides the [CovaMSA reference implementation](code/covamsa_reference.py), Global Test, ORA and prepared inputs for three clinical cohorts. The [permutation simulations](#reproduce-figure-s2-and-tables-s14-and-s15) reproduce Figure S2 and Tables S14 and S15.
 
 ## Reproduce Tables S10, S12 and S13
 
@@ -88,6 +88,49 @@ For each sample and contrast, NumPy PCG64 restarts at seed 20261119 and permutes
 The CSVs preserve unrounded calculations. To match Table S13, display archived q values to four decimals, fresh p and q values to five, squared distances to eight, and panel B fractions as percentages with one decimal place.
 
 Run `python -m unittest discover -s tests -p "test_table_s13.py" -v` to check the calculations and regenerate all three panels in a temporary directory.
+
+## Reproduce Figure S2 and Tables S14 and S15
+
+Run from the repository root with Python 3.10 or later. The [simulator](code/permutation_simulations.py) generates all new data locally. It needs no cohort files, R installation, supplementary workbook or previous simulation outputs.
+
+```bash
+python -m pip install -r requirements.txt
+python run_analysis.py --calibration --workers 4 --cache-dir .run-calibration
+```
+
+The combined run shares simulations between the two tables and plots Figure S2 from the same 14 rows used for Table S14A. It generates 165,000 independent datasets with 1,999 label permutations each. The default is up to four worker processes. With six workers on the test Mac, the full simulation took about 16 minutes. Runtime depends on hardware and numerical libraries. The optional cache saves blocks of 50 datasets. Repeat the command to resume, or omit `--cache-dir` to compute from scratch. A change to the simulator or NumPy version starts a new cache.
+
+| Single command option | Output in `results/` | Workbook range including column headers |
+| --- | --- | --- |
+| `--figure-s2` | `FigureS2.pdf` (editable vector graphics and text) | S14A, columns A–B, E–H and J |
+| `--table-s14` | `Table_S14A.csv` with 14 rows | Table S14, A4:L18 |
+| | `Table_S14B.csv` with 16 rows | Table S14, A22:L38 |
+| `--table-s15` | `Table_S15A.csv` with 16 rows | Table S15, A5:N21 |
+| | `Table_S15B.csv` with 32 rows | Table S15, A24:N56 |
+| | `Table_S15C.csv` with 22 rows | Table S15, A61:N83 |
+
+Replace `--calibration` with one of the options above to run a subset. Use `--output DIR` for a different destination. Omit `--cohort`, `--seed` and `--permutations` for these fixed designs. The CSVs follow worksheet order. Rates, interval limits on rates and the relative change in S14A column K are proportions (e.g., 0.0514 means 5.14%). Differences marked `pp` are percentage points. The [plot](code/figure_s2.py) uses ReportLab with Arial when available and falls back to Liberation Sans or Helvetica.
+
+**Simulation design.** The six metabolites have unit weights. Each group covariance uses the sample denominator and a diagonal ridge of 0.0001. The statistic is the squared Bures distance. The original procedure permutes intact profiles. The sensitivity analysis also subtracts each original group's mean before relabeling. Both procedures recompute covariances within reassigned groups. A replicate rejects when (1 + exceedances) / 2,000 < 0.05, i.e., at most 98 permutations equal or exceed the observed statistic. Group centering gives identical residuals across paired shifts and is used only for this comparison. Under equal covariance, a mean shift can still violate exchangeability and change the permutation distribution.
+
+| PCG64 seed | Data and use |
+| --- | --- |
+| 20270102 | S14A and Figure S2. For each of 60/60 and 100/200 cases/controls, 5,000 samples share observations and label assignments across seven shifts from 0 to 2 SD. |
+| 20270103 | First Gaussian check at 0 and 0.8 SD, 20,000 samples per design. These null samples also calibrate matched Gaussian power. |
+| 20270104 | Second Gaussian check, 10,000 per design, plus the additional sizes, variance and correlation alternatives, heavy-tailed, skewed and mixed distributions in S15. |
+| 20270105 | S15B. Each of 2,000 paired bootstrap draws resamples null and alternative datasets separately and re-estimates the matched thresholds. |
+| 20270106 | S15C. Independent repeat of the right-skewed null with 5,000 samples per design. |
+
+Seeds, condition indices, replicate indices and separate streams for data and permutations fix the draws independently of worker count. The [table code](code/table_s14_s15.py) averages the within-replicate permutation 95th percentiles for Figure S2B. S14B uses four historical counts from Table S2 cells D3, D4, D8 and D9 (97, 55, 90 and 55 out of 2,000). Their original seed is unavailable. The code stores these inputs in `S2_REFERENCE` and recalculates their rates, Wilson intervals and comparisons. S15A pools only the two independent checks for each main design.
+
+For matched power, the code assigns fractional weight to ties at the boundary to achieve 5% rejection in independent null samples (20,000 Gaussian or 5,000 non-Gaussian). In S15B, for 60/60, a 0.8 SD shift and a 50% correlation weight, original and centered power are 35.70% and 49.43%. Matching the false-positive rates gives 48.38% and 49.13%, a difference of 0.75 pp (95% paired bootstrap interval −0.30 to 1.63 pp).
+
+**Verify the results.** With Python 3.12, NumPy 2.3.5 and ReportLab 4.4.10 on macOS, the five CSVs matched the workbook to within 6 × 10⁻¹⁵ and the vector drawing matched Figure S2 with Arial. The first command runs short tests against the reference implementation. If you have the supplementary workbook, the second command checks all 100 rows and five headers (1,406 cells) after computation. It checks text exactly and numbers to an absolute tolerance of 1e-10, reporting the first differing cell. Adjust the read-only workbook path as needed.
+
+```bash
+python -m unittest discover -s tests -p "test_calibration.py" -v
+python run_analysis.py --calibration --cache-dir .run-calibration --check-workbook ../ACA/Supporting_Tables.xlsx
+```
 
 ## Run the cohort analyses
 

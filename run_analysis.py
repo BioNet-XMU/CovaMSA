@@ -1,4 +1,4 @@
-"""Run CovaMSA cohort analyses or reproduce Tables S10, S12 and S13."""
+"""Run CovaMSA cohort analyses or reproduce Figure S2 and Tables S10, S12–S15."""
 
 import argparse
 import csv
@@ -202,6 +202,46 @@ def run_table_s13(output):
         print(f"Table S13{panel}: {len(rows)} rows -> {dest}")
 
 
+def run_calibration(args):
+    # Keep linear algebra single-threaded in the worker processes.
+    for key in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "OMP_NUM_THREADS",
+                "VECLIB_MAXIMUM_THREADS", "BLIS_NUM_THREADS"):
+        os.environ[key] = "1"
+    from permutation_simulations import simulate
+    from table_s14_s15 import PANELS, check_workbook, tables
+
+    plot = args.simulation in ("calibration", "figure_s2")
+    if plot:
+        try:
+            from figure_s2 import draw_figure
+        except ModuleNotFoundError as exc:
+            if exc.name != "reportlab":
+                raise
+            raise SystemExit("Figure S2 requires ReportLab. Run python -m pip install -r requirements.txt.") from exc
+    if args.check_workbook:
+        from importlib.util import find_spec
+        if not args.check_workbook.is_file():
+            raise SystemExit(f"Missing comparison workbook: {args.check_workbook}")
+        if find_spec("openpyxl") is None:
+            raise SystemExit("--check-workbook requires openpyxl. Run python -m pip install -r requirements.txt.")
+    args.output.mkdir(parents=True, exist_ok=True)
+    workers = args.workers or min(4, os.cpu_count() or 1)
+    data = simulate(args.simulation, workers, args.cache_dir)
+    panels = tables(data, args.simulation)
+    if args.check_workbook:
+        cells = check_workbook(panels, args.check_workbook)
+        print(f"Matched {cells:,} workbook cells including headers.")
+    if args.simulation != "figure_s2":
+        for key, rows in panels.items():
+            path = args.output / f"Table_{key}.csv"
+            write_csv(path, PANELS[key][2], rows)
+            print(f"Table {key}: {len(rows)} rows -> {path}")
+    if plot:
+        path = args.output / "FigureS2.pdf"
+        draw_figure(path, panels["S14A"])
+        print(f"Figure S2 -> {path}")
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     tables = cli.add_mutually_exclusive_group()
@@ -213,6 +253,19 @@ def main():
     tables.add_argument("--table-s13", action="store_true",
                         help="reproduce CRC repeated-ID sensitivity and rankings at all three "
                              "permutation counts (SciPy required, no R required)")
+    for flag, help_text in (
+        ("calibration", "reproduce Figure S2 and Tables S14 and S15 in one run"),
+        ("figure-s2", "simulate the seven mean shifts and draw Figure S2"),
+        ("table-s14", "reproduce the mean-shift sweep and independent checks"),
+        ("table-s15", "reproduce the original and centered calibration and power comparisons"),
+    ):
+        tables.add_argument("--" + flag, dest="simulation", action="store_const",
+                            const=flag.replace("-", "_"), help=help_text)
+    options = cli.add_argument_group("Figure S2 and Tables S14–S15")
+    options.add_argument("--workers", type=int, help="parallel processes (default: up to four)")
+    options.add_argument("--cache-dir", type=Path, help="save simulation blocks for reuse or restart")
+    options.add_argument("--check-workbook", type=Path, metavar="XLSX",
+                         help="compare computed panels with the supplementary workbook (read-only)")
     cli.add_argument("--cohort", choices=[*CONTRASTS, "all"], help="default: all cohorts")
     cli.add_argument("--permutations", type=int,
                      help="default: 999 for cohorts, both checkpoints for --table-s10")
@@ -220,6 +273,15 @@ def main():
     cli.add_argument("--rscript", default="Rscript")
     cli.add_argument("--output", type=Path, default=ROOT / "results")
     args = cli.parse_args()
+    if args.simulation:
+        if any(x is not None for x in (args.seed, args.permutations, args.cohort)):
+            cli.error("Simulations use fixed designs. Omit --cohort, --seed and --permutations.")
+        if args.workers is not None and args.workers < 1:
+            cli.error("--workers must be positive.")
+        run_calibration(args)
+        return
+    if any(x is not None for x in (args.workers, args.cache_dir, args.check_workbook)):
+        cli.error("Simulation options require --calibration, --figure-s2, --table-s14 or --table-s15.")
     if args.table_s13:
         if args.cohort not in (None, "CRC") or args.seed is not None or args.permutations is not None:
             cli.error("--table-s13 uses CRC and fixed permutations. Omit --seed and --permutations.")
